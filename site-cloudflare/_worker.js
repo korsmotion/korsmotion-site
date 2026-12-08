@@ -542,9 +542,24 @@ async function loadCalculatorDefault(env, request) {
   return { visible: false, groups: [] };
 }
 
+const CONNECT_TARGET = 'https://center.korsmotion.ch/connect';
+
+function connectRedirect(url) {
+  const target = new URL(CONNECT_TARGET);
+  const raw = (url.searchParams.get('code') || '').toUpperCase().replace(/[\s-]/g, '');
+  if (/^[A-Z2-9]{8}$/.test(raw)) target.searchParams.set('code', raw.slice(0, 4) + '-' + raw.slice(4));
+  const lang = (url.searchParams.get('lang') || '').toLowerCase();
+  if (['ru', 'en', 'de'].includes(lang)) target.searchParams.set('lang', lang);
+  return new Response(null, { status: 302, headers: { Location: target.toString(), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // CONNECT-1: korsmotion.ch/connect is the short address shown on the TV apps (KM TV, Kors Presentation).
+    // Only a 302 to the Kors Center code entry; a valid TV code and the language are passed on, nothing else.
+    if (url.pathname === '/connect' || url.pathname === '/connect/') return connectRedirect(url);
 
     ctx.waitUntil(trackVisitor(request, env));
 
